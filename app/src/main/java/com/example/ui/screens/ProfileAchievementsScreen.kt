@@ -88,6 +88,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AchievementComment
 import com.example.data.model.AchievementLike
 import com.example.data.model.AchievementPost
@@ -99,12 +100,15 @@ import com.example.data.model.MilestoneChallenge
 import com.example.data.model.PrivateContactInfo
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
+import com.example.data.remote.CampusAdsManager
 import com.example.data.remote.MilestoneVerificationResult
 import com.example.data.repository.CampusFindRepository
 import com.example.ui.components.AvatarCircle
 import com.example.ui.components.InteractiveActivityChart
+import com.example.ui.components.RewardedKarmaCard
 import com.example.ui.components.buildLast7DaysChartData
 import com.example.ui.components.categoryIcon
+import com.example.ui.components.findActivity
 import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.FoundBadgeGreen
@@ -148,9 +152,12 @@ fun ProfileAchievementsScreen(
     onAddComment: (AchievementPost, String, () -> Unit) -> Unit,
     onSelectItem: (CampusItem) -> Unit,
     onOpenSettings: () -> Unit,
+    onClaimAdRewardBonus: (Int) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val isRewardedAdReady by CampusAdsManager.isRewardedReady.collectAsStateWithLifecycle()
     var showEditProfile by remember { mutableStateOf(false) }
     var showPostAchievement by remember { mutableStateOf(false) }
     var commentTargetPost by remember { mutableStateOf<AchievementPost?>(null) }
@@ -424,6 +431,25 @@ fun ProfileAchievementsScreen(
                     }
                 }
             }
+        }
+
+        // Rewarded Video Ad Boost Card
+        item {
+            RewardedKarmaCard(
+                isAdReady = isRewardedAdReady,
+                onWatchRewardedAd = {
+                    val activity = context.findActivity()
+                    if (activity == null) {
+                        onShowMessage("Unable to launch ad from this context.")
+                    } else {
+                        CampusAdsManager.showRewardedAd(
+                            activity = activity,
+                            onRewardEarned = { amount -> onClaimAdRewardBonus(amount) },
+                            onUnavailable = { reason -> onShowMessage(reason) }
+                        )
+                    }
+                }
+            )
         }
 
         // Interactive 7-Day Activity Chart

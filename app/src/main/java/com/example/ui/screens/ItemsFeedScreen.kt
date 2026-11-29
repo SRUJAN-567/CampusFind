@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +67,7 @@ import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.AvatarCircle
 import com.example.ui.components.CampusPostMedia
+import com.example.ui.components.SponsoredNativeFeedAd
 import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.FoundBadgeGreen
 import com.example.ui.theme.LostBadgeRed
@@ -356,13 +358,16 @@ fun ItemsFeedScreen(
                         }
                     }
                 } else {
-                    items(filteredItems, key = { it.id }) { item ->
+                    itemsIndexed(filteredItems, key = { _, item -> item.id }) { index, item ->
                         InstagramFeedPostCard(
                             item = item,
                             isMine = item.userId == currentUserId,
                             onSelectItem = { onSelectItem(item) },
                             onChatWithPoster = { onChatWithPoster(item) }
                         )
+                        if ((index + 1) % 3 == 0 || (filteredItems.size in 1..2 && index == filteredItems.lastIndex)) {
+                            SponsoredNativeFeedAd()
+                        }
                     }
                 }
             }

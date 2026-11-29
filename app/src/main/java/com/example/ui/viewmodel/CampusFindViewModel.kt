@@ -444,4 +444,21 @@ class CampusFindViewModel(
             }
         }
     }
+
+    fun claimAdRewardBonus(bonusPoints: Int) {
+        val milestones = (milestonesState.value as? UiState.Success)?.data.orEmpty()
+        val today = todayDateKey()
+        val current = milestones.firstOrNull { it.dateKey == today }
+
+        viewModelScope.launch {
+            repository.awardAdRewardPoints(
+                bonusPoints = bonusPoints.toLong(),
+                currentMilestone = current
+            ).onSuccess { total ->
+                _statusMessage.value = "Bonus +$bonusPoints Karma added! Today's total: $total pts"
+            }.onFailure { err ->
+                _statusMessage.value = err.localizedMessage ?: "Could not save bonus points."
+            }
+        }
+    }
 }

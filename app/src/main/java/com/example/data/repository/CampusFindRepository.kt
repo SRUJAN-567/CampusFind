@@ -1040,8 +1040,14 @@ class CampusFindRepository(
         val ref = db.collection("users").document(uid).collection("milestones").document(dateKey)
         return try {
             val existingTasks = currentMilestone?.completedTasks ?: emptyList()
+            val alreadyDone = taskKey in existingTasks
             val updatedTasks = (existingTasks + taskKey).distinct().take(10)
-            val points = (updatedTasks.size * 25L).coerceAtMost(1000L)
+            val existingPoints = currentMilestone?.pointsEarned ?: 0L
+            val points = if (alreadyDone) {
+                existingPoints.coerceAtLeast(updatedTasks.size * 25L).coerceAtMost(1000L)
+            } else {
+                maxOf(existingPoints + 25L, updatedTasks.size * 25L).coerceAtMost(1000L)
+            }
             val snap = ref.get().await()
             if (snap.exists()) {
                 ref.update(
@@ -1070,6 +1076,47 @@ class CampusFindRepository(
                 ).await()
             }
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$uid/milestones/$dateKey")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun awardAdRewardPoints(
+        bonusPoints: Long,
+        currentMilestone: DailyMilestone?
+    ): Result<Long> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val dateKey = todayDateKey()
+        val ref = db.collection("users").document(uid).collection("milestones").document(dateKey)
+        return try {
+            val safeBonus = bonusPoints.coerceIn(1L, 100L)
+            val existingTasks = currentMilestone?.completedTasks ?: emptyList()
+            val snap = ref.get().await()
+            val currentPts = if (snap.exists()) (snap.getLong("pointsEarned") ?: 0L) else (currentMilestone?.pointsEarned ?: 0L)
+            val updatedPts = (currentPts + safeBonus).coerceAtMost(1000L)
+            if (snap.exists()) {
+                ref.update(
+                    mapOf(
+                        "pointsEarned" to updatedPts,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                ref.set(
+                    mapOf(
+                        "userId" to uid,
+                        "dateKey" to dateKey,
+                        "completedTasks" to existingTasks,
+                        "pointsEarned" to updatedPts,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(updatedPts)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

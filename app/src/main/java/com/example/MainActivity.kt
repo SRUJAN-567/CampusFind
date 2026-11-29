@@ -8,9 +8,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -60,12 +62,15 @@ import com.example.data.model.CampusItem
 import com.example.data.model.ThemeMode
 import com.example.data.model.UiState
 import com.example.data.prefs.SettingsRepository
+import com.example.data.remote.CampusAdsManager
 import com.example.data.remote.MilestoneVisionAgent
 import com.example.data.remote.attemptAutoSignIn
 import com.example.data.remote.configureAppCheck
 import com.example.data.remote.signOutUser
 import com.example.data.repository.CampusFindRepository
+import com.example.ui.components.CampusAdaptiveBannerAd
 import com.example.ui.components.ItemDetailSheet
+import com.example.ui.components.findActivity
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ExploreFriendsScreen
 import com.example.ui.screens.ItemsFeedScreen
@@ -99,6 +104,9 @@ class MainActivity : ComponentActivity() {
 
         // STEP 1: Configure App Check with launch intent before any UI, ViewModels, or Firebase operations
         configureAppCheck(this, intent)
+
+        // STEP 2: Initialize Google Mobile Ads SDK for Banner, Native, Interstitial, and Rewarded ads
+        CampusAdsManager.initialize(this)
 
         enableEdgeToEdge()
         setContent {
@@ -213,6 +221,7 @@ private fun MainCampusShell(
     var showReportSheet by remember { mutableStateOf(false) }
     var reportInitialType by remember { mutableStateOf("LOST") }
 
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
@@ -264,31 +273,36 @@ private fun MainCampusShell(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
-                if (!useRail && activeChatThread == null && !showSettings) {
-                    NavigationBar(windowInsets = WindowInsets.navigationBars) {
-                        CampusTab.entries.forEach { tab ->
-                            val selected = activeTab == tab && tab != CampusTab.POST
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { selectTab(tab) },
-                                modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
-                                icon = {
-                                    if ((tab == CampusTab.EXPLORE || tab == CampusTab.DMS) && pendingFriendRequests > 0 && tab == CampusTab.EXPLORE) {
-                                        BadgedBox(badge = { Badge { Text(pendingFriendRequests.toString()) } }) {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label
-                                            )
-                                        }
-                                    } else {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
-                                        )
-                                    }
-                                },
-                                label = { Text(tab.label) }
-                            )
+                if (activeChatThread == null && !showSettings) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        CampusAdaptiveBannerAd()
+                        if (!useRail) {
+                            NavigationBar(windowInsets = WindowInsets.navigationBars) {
+                                CampusTab.entries.forEach { tab ->
+                                    val selected = activeTab == tab && tab != CampusTab.POST
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { selectTab(tab) },
+                                        modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
+                                        icon = {
+                                            if (tab == CampusTab.EXPLORE && pendingFriendRequests > 0) {
+                                                BadgedBox(badge = { Badge { Text(pendingFriendRequests.toString()) } }) {
+                                                    Icon(
+                                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                        contentDescription = tab.label
+                                                    )
+                                                }
+                                            } else {
+                                                Icon(
+                                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                    contentDescription = tab.label
+                                                )
+                                            }
+                                        },
+                                        label = { Text(tab.label) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -455,6 +469,7 @@ private fun MainCampusShell(
                                 onAddComment = viewModel::addComment,
                                 onSelectItem = { selectedDetailItem = it },
                                 onOpenSettings = { showSettings = true },
+                                onClaimAdRewardBonus = viewModel::claimAdRewardBonus,
                                 onShowMessage = viewModel::showStatus
                             )
                         }
@@ -508,6 +523,9 @@ private fun MainCampusShell(
                 ) {
                     showReportSheet = false
                     activeTab = CampusTab.FEED
+                    context.findActivity()?.let { activity ->
+                        CampusAdsManager.showInterstitialIfReady(activity)
+                    }
                 }
             }
         )
