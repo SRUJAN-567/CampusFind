@@ -1,0 +1,402 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(handle) {
+      return handle is string && handle.size() >= 3 && handle.size() <= 24 && handle.matches('^[a-z0-9_]{3,24}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.studentId is string && data.studentId.size() >= 5 && data.studentId.size() <= 24 && data.studentId.matches('^CF-[A-Z0-9]+$') &&
+             (!('username' in data) || isValidUsername(data.username)) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('department' in data) || (data.department is string && data.department.size() <= 60)) &&
+             (!('gradYear' in data) || (data.gradYear is string && data.gradYear.size() <= 20)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('avatarBase64' in data) || (data.avatarBase64 is string && data.avatarBase64.size() <= 250000)) &&
+             (!('campusDomain' in data) || (data.campusDomain is string && data.campusDomain.size() <= 60)) &&
+             data.campusVerified is bool &&
+             data.itemsFoundCount is int && data.itemsFoundCount >= 0 && data.itemsFoundCount <= 100000 &&
+             data.itemsReturnedCount is int && data.itemsReturnedCount >= 0 && data.itemsReturnedCount <= 100000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.friendUids is list && data.friendUids.size() <= 100 && (data.friendUids.size() == 0 || data.friendUids[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUsernameLookup(data, handle) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             isValidUsername(handle) &&
+             data.username is string && data.username == handle &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 24)) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('department' in data) || (data.department is string && data.department.size() <= 60)) &&
+             (!('avatarBase64' in data) || (data.avatarBase64 is string && data.avatarBase64.size() <= 250000)) &&
+             (!('campusVerified' in data) || data.campusVerified is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudentLookup(data, studentId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.studentId is string && data.studentId == studentId && data.studentId.size() >= 5 && data.studentId.size() <= 24 && data.studentId.matches('^CF-[A-Z0-9]+$') &&
+             (!('username' in data) || isValidUsername(data.username)) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('department' in data) || (data.department is string && data.department.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             (!('universityEmail' in data) || (data.universityEmail is string && data.universityEmail.size() <= 120)) &&
+             (!('mobileNumber' in data) || (data.mobileNumber is string && data.mobileNumber.size() <= 30)) &&
+             (!('emergencyNote' in data) || (data.emergencyNote is string && data.emergencyNote.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMilestone(data, userId, dateKey) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.dateKey is string && data.dateKey == dateKey && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.completedTasks is list && data.completedTasks.size() <= 10 && (data.completedTasks.size() == 0 || data.completedTasks[0] is string) &&
+             data.pointsEarned is int && data.pointsEarned >= 0 && data.pointsEarned <= 1000 &&
+             (!('lastVerifiedTask' in data) || (data.lastVerifiedTask is string && data.lastVerifiedTask.size() <= 60)) &&
+             (!('lastDetectedObject' in data) || (data.lastDetectedObject is string && data.lastDetectedObject.size() <= 100)) &&
+             (!('lastAiFeedback' in data) || (data.lastAiFeedback is string && data.lastAiFeedback.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCampusItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorUsername' in data) || isValidUsername(data.authorUsername)) &&
+             data.authorStudentId is string && data.authorStudentId.size() >= 1 && data.authorStudentId.size() <= 24 &&
+             data.type in ['LOST', 'FOUND'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() <= 600 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.locationName is string && data.locationName.size() >= 1 && data.locationName.size() <= 100 &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 250000)) &&
+             data.status in ['OPEN', 'RESOLVED'] &&
+             data.campusScope == 'CAMPUS' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFriendship(data) {
+      return data.memberUids is list && data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && data.memberUids[1] is string &&
+             data.memberUids[0] != data.memberUids[1] &&
+             data.requesterId is string && data.requesterId in data.memberUids &&
+             data.recipientId is string && data.recipientId in data.memberUids && data.recipientId != data.requesterId &&
+             data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 60 &&
+             (!('requesterUsername' in data) || isValidUsername(data.requesterUsername)) &&
+             data.requesterStudentId is string && data.requesterStudentId.size() >= 1 && data.requesterStudentId.size() <= 24 &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 60 &&
+             (!('recipientUsername' in data) || isValidUsername(data.recipientUsername)) &&
+             data.recipientStudentId is string && data.recipientStudentId.size() >= 1 && data.recipientStudentId.size() <= 24 &&
+             data.status in ['PENDING', 'ACCEPTED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChat(data) {
+      return data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.participantUids[0] != data.participantUids[1] &&
+             data.userAId is string && data.userAId in data.participantUids &&
+             data.userBId is string && data.userBId in data.participantUids && data.userBId != data.userAId &&
+             data.userAName is string && data.userAName.size() >= 1 && data.userAName.size() <= 60 &&
+             data.userBName is string && data.userBName.size() >= 1 && data.userBName.size() <= 60 &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.lastSenderId is string && data.lastSenderId.size() >= 1 && data.lastSenderId.size() <= 128 &&
+             (!('relatedItemTitle' in data) || (data.relatedItemTitle is string && data.relatedItemTitle.size() <= 100)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.senderId is string && data.senderId == request.auth.uid && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             request.auth.uid in data.participantUids &&
+             (!('itemRefTitle' in data) || (data.itemRefTitle is string && data.itemRefTitle.size() <= 100)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAchievement(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorUsername' in data) || isValidUsername(data.authorUsername)) &&
+             data.authorStudentId is string && data.authorStudentId.size() >= 1 && data.authorStudentId.size() <= 24 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 500 &&
+             data.badgeType is string && data.badgeType.size() >= 1 && data.badgeType.size() <= 40 &&
+             data.visibleToUids is list && data.visibleToUids.size() >= 1 && data.visibleToUids.size() <= 102 &&
+             data.userId in data.visibleToUids &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 100000 &&
+             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLike(data, likerUid) {
+      return data.userId is string && data.userId == likerUid && data.userId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.visibleToUids is list && data.visibleToUids.size() >= 1 && data.visibleToUids.size() <= 102 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidComment(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+             data.visibleToUids is list && data.visibleToUids.size() >= 1 && data.visibleToUids.size() <= 102 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 1. Public student profiles (no email/phone PII)
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || request.auth.uid in resource.data.friendUids);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'studentId', 'displayName', 'campusVerified', 'itemsFoundCount', 'itemsReturnedCount', 'streakDays', 'friendUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'studentId', 'username', 'displayName', 'department', 'gradYear', 'bio', 'avatarBase64', 'campusDomain', 'campusVerified', 'itemsFoundCount', 'itemsReturnedCount', 'streakDays', 'friendUids', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidPublicProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().studentId == existing().studentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'department', 'gradYear', 'bio', 'avatarBase64', 'campusDomain', 'campusVerified', 'itemsFoundCount', 'itemsReturnedCount', 'streakDays', 'friendUids', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 2a. Direct @username lookup (get only; no list scraping)
+    match /usernames/{username} {
+      allow get: if isSignedIn() && isValidUsername(username);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidUsername(username) &&
+                       incoming().keys().hasAll(['userId', 'username', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'studentId', 'displayName', 'department', 'avatarBase64', 'campusVerified', 'createdAt', 'updatedAt']) &&
+                       isValidUsernameLookup(incoming(), username);
+      allow update: if isSignedIn() && isValidUsername(username) &&
+                       existing().userId == request.auth.uid &&
+                       isValidUsernameLookup(incoming(), username) &&
+                       incoming().userId == existing().userId &&
+                       incoming().username == existing().username &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['studentId', 'displayName', 'department', 'avatarBase64', 'campusVerified', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidUsername(username) && existing().userId == request.auth.uid;
+    }
+
+    // 2b. Direct student ID lookup (no list scraping)
+    match /studentIds/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(studentId) &&
+                       incoming().keys().hasAll(['userId', 'studentId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'studentId', 'username', 'displayName', 'department', 'createdAt', 'updatedAt']) &&
+                       isValidStudentLookup(incoming(), studentId);
+      allow update: if isSignedIn() && isValidId(studentId) &&
+                       existing().userId == request.auth.uid &&
+                       isValidStudentLookup(incoming(), studentId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().studentId == existing().studentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'department', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(studentId) && existing().userId == request.auth.uid;
+    }
+
+    // 3. Owner-only private contact info (PII isolation)
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+      allow list: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(docId) &&
+                       incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'universityEmail', 'mobileNumber', 'emergencyNote', 'createdAt', 'updatedAt']) &&
+                       isValidPrivateInfo(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(docId) &&
+                       isValidPrivateInfo(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['universityEmail', 'mobileNumber', 'emergencyNote', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+    }
+
+    // 4. Owner-only AI-verified daily milestones
+    match /users/{userId}/milestones/{dateKey} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(dateKey);
+      allow list: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(dateKey) &&
+                       incoming().keys().hasAll(['userId', 'dateKey', 'completedTasks', 'pointsEarned', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'dateKey', 'completedTasks', 'pointsEarned', 'lastVerifiedTask', 'lastDetectedObject', 'lastAiFeedback', 'createdAt', 'updatedAt']) &&
+                       isValidMilestone(incoming(), userId, dateKey);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(dateKey) &&
+                       isValidMilestone(incoming(), userId, dateKey) &&
+                       incoming().userId == existing().userId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['completedTasks', 'pointsEarned', 'lastVerifiedTask', 'lastDetectedObject', 'lastAiFeedback', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(dateKey);
+    }
+
+    // 5. Campus Lost & Found items (feed-based, map-free)
+    match /campusItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId);
+      allow list: if isSignedIn() && resource.data.campusScope == 'CAMPUS';
+      allow create: if isSignedIn() && isValidId(itemId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['userId', 'authorName', 'authorStudentId', 'type', 'title', 'description', 'category', 'locationName', 'status', 'campusScope', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authorName', 'authorUsername', 'authorStudentId', 'type', 'title', 'description', 'category', 'locationName', 'latitude', 'longitude', 'photoBase64', 'status', 'campusScope', 'createdAt', 'updatedAt']) &&
+                       isValidCampusItem(incoming());
+      allow update: if isSignedIn() && isValidId(itemId) &&
+                       isValidCampusItem(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       existing().status == 'OPEN' &&
+                       incoming().userId == existing().userId &&
+                       incoming().type == existing().type &&
+                       incoming().campusScope == existing().campusScope &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'locationName', 'latitude', 'longitude', 'photoBase64', 'status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(itemId) && existing().userId == request.auth.uid;
+    }
+
+    // 6. Friendships / friend requests
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(friendshipId) &&
+                       incoming().requesterId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['memberUids', 'requesterId', 'recipientId', 'requesterName', 'requesterStudentId', 'recipientName', 'recipientStudentId', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['memberUids', 'requesterId', 'recipientId', 'requesterName', 'requesterUsername', 'requesterStudentId', 'recipientName', 'recipientUsername', 'recipientStudentId', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidFriendship(incoming());
+      allow update: if isSignedIn() && isValidId(friendshipId) &&
+                       isValidFriendship(incoming()) &&
+                       request.auth.uid == existing().recipientId &&
+                       existing().status == 'PENDING' &&
+                       incoming().status == 'ACCEPTED' &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().requesterId == existing().requesterId &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(friendshipId) && request.auth.uid in existing().memberUids;
+    }
+
+    // 7. Secure 1-to-1 student chats
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+      allow create: if isSignedIn() && isValidId(chatId) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().keys().hasAll(['participantUids', 'userAId', 'userBId', 'userAName', 'userBName', 'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['participantUids', 'userAId', 'userBId', 'userAName', 'userBName', 'lastMessage', 'lastSenderId', 'relatedItemTitle', 'createdAt', 'updatedAt']) &&
+                       isValidChat(incoming());
+      allow update: if isSignedIn() && isValidId(chatId) &&
+                       isValidChat(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().userAId == existing().userAId &&
+                       incoming().userBId == existing().userBId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'relatedItemTitle', 'updatedAt']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) && request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && isValidId(chatId) && request.auth.uid in resource.data.participantUids;
+        allow create: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&
+                         incoming().keys().hasAll(['senderId', 'senderName', 'text', 'participantUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'participantUids', 'itemRefTitle', 'createdAt']) &&
+                         isValidMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantUids;
+        allow update, delete: if false;
+      }
+    }
+
+    // 8. Achievements feed + friend likes & comments
+    match /achievements/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().userId == request.auth.uid || request.auth.uid in existing().visibleToUids);
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || request.auth.uid in resource.data.visibleToUids);
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().keys().hasAll(['userId', 'authorName', 'authorStudentId', 'title', 'description', 'badgeType', 'visibleToUids', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authorName', 'authorUsername', 'authorStudentId', 'title', 'description', 'badgeType', 'visibleToUids', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       isValidAchievement(incoming());
+      allow update: if isSignedIn() && isValidId(postId) &&
+                       isValidAchievement(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'badgeType', 'visibleToUids', 'updatedAt'])) ||
+                         (request.auth.uid in existing().visibleToUids && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+
+      match /likes/{likerUid} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likerUid) &&
+                      (likerUid == request.auth.uid || (resource != null && request.auth.uid in resource.data.visibleToUids));
+        allow list: if isSignedIn() && isValidId(postId) && request.auth.uid in resource.data.visibleToUids;
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(likerUid) &&
+                         likerUid == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'authorName', 'visibleToUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'authorName', 'visibleToUids', 'createdAt']) &&
+                         isValidLike(incoming(), likerUid) &&
+                         exists(/databases/$(database)/documents/achievements/$(postId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/achievements/$(postId)).data.visibleToUids;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(likerUid) && likerUid == request.auth.uid;
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId) && request.auth.uid in existing().visibleToUids;
+        allow list: if isSignedIn() && isValidId(postId) && request.auth.uid in resource.data.visibleToUids;
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(commentId) &&
+                         incoming().keys().hasAll(['userId', 'authorName', 'text', 'visibleToUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'authorName', 'text', 'visibleToUids', 'createdAt']) &&
+                         isValidComment(incoming()) &&
+                         exists(/databases/$(database)/documents/achievements/$(postId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/achievements/$(postId)).data.visibleToUids;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,260 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public campus student profile with custom @username and avatar, excluding email and phone PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "department": { "type": "string" },
+        "gradYear": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarBase64": { "type": "string" },
+        "campusDomain": { "type": "string" },
+        "campusVerified": { "type": "boolean" },
+        "itemsFoundCount": { "type": "integer" },
+        "itemsReturnedCount": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "friendUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "username", "displayName", "campusVerified", "itemsFoundCount", "itemsReturnedCount", "streakDays", "friendUids", "createdAt", "updatedAt"]
+    },
+    "UsernameLookup": {
+      "title": "UsernameLookup",
+      "description": "Direct unique @username lookup entry for discovering classmates without directory scraping",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "studentId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "department": { "type": "string" },
+        "avatarBase64": { "type": "string" },
+        "campusVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "createdAt", "updatedAt"]
+    },
+    "StudentLookup": {
+      "title": "StudentLookup",
+      "description": "Direct student ID lookup entry for friend requests",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "department": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "displayName", "createdAt", "updatedAt"]
+    },
+    "PrivateContactInfo": {
+      "title": "PrivateContactInfo",
+      "description": "Owner-only PII storing university email and recovery mobile number",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "universityEmail": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "emergencyNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "DailyMilestone": {
+      "title": "DailyMilestone",
+      "description": "Daily AI-vision-verified campus helper milestone record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "completedTasks": { "type": "array" },
+        "pointsEarned": { "type": "integer" },
+        "lastVerifiedTask": { "type": "string" },
+        "lastDetectedObject": { "type": "string" },
+        "lastAiFeedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "completedTasks", "pointsEarned", "createdAt", "updatedAt"]
+    },
+    "CampusItem": {
+      "title": "CampusItem",
+      "description": "Lost or found item post in the campus visual feed",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorStudentId": { "type": "string" },
+        "type": { "type": "string", "enum": ["LOST", "FOUND"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "locationName": { "type": "string" },
+        "photoBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "campusScope": { "type": "string", "enum": ["CAMPUS"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "authorStudentId", "type", "title", "description", "category", "locationName", "status", "campusScope", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Student friend request and accepted connection",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "requesterId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "requesterUsername": { "type": "string" },
+        "requesterStudentId": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "recipientUsername": { "type": "string" },
+        "recipientStudentId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "requesterId", "recipientId", "requesterName", "requesterStudentId", "recipientName", "recipientStudentId", "status", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Direct encrypted-transit 1-to-1 student chat conversation",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "userAId": { "type": "string" },
+        "userBId": { "type": "string" },
+        "userAName": { "type": "string" },
+        "userBName": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "relatedItemTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "userAId", "userBId", "userAName", "userBName", "lastMessage", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a direct student chat",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "itemRefTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "participantUids", "createdAt"]
+    },
+    "AchievementPost": {
+      "title": "AchievementPost",
+      "description": "Student achievement post visible to owner and friends",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorStudentId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "badgeType": { "type": "string" },
+        "visibleToUids": { "type": "array" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "authorStudentId", "title", "description", "badgeType", "visibleToUids", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "AchievementLike": {
+      "title": "AchievementLike",
+      "description": "Friend like on an achievement post",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "visibleToUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "visibleToUids", "createdAt"]
+    },
+    "AchievementComment": {
+      "title": "AchievementComment",
+      "description": "Friend comment supporting an achievement post",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "visibleToUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "text", "visibleToUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public student profile without PII"
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameLookup" },
+      "description": "Direct lookup map from @username to user profile summary"
+    },
+    "/studentIds/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentLookup" },
+      "description": "Lookup map from studentId to userId"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateContactInfo" },
+      "description": "Owner-only private email and recovery mobile number"
+    },
+    "/users/{userId}/milestones/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyMilestone" },
+      "description": "Daily AI-verified milestones per user"
+    },
+    "/campusItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CampusItem" },
+      "description": "Lost and found item posts on campus"
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Student friend requests and friendships"
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Direct 1-on-1 chat threads"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages within a direct chat thread"
+    },
+    "/achievements/{postId}": {
+      "schema": { "$ref": "#/entities/AchievementPost" },
+      "description": "Student achievement posts shared with friends"
+    },
+    "/achievements/{postId}/likes/{likerUid}": {
+      "schema": { "$ref": "#/entities/AchievementLike" },
+      "description": "Likes on achievement posts"
+    },
+    "/achievements/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/AchievementComment" },
+      "description": "Comments on achievement posts"
+    }
+  }
+}
